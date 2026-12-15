@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clock</title>
+<meta name="claude:search" content="A full-screen digital clock showing the time with AM/PM, the day of the week, and the date. White text on a black background, sized to fill the screen so it can be read from across a room. Works like a desk clock, wall display or bedside clock.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root {
+    --bg: #000;
+    --fg: #fff;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: dark;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); height: 100%; }
+  body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Helvetica Neue", Helvetica, Arial, "Segoe UI", Roboto, sans-serif;
+    font-weight: 700;
+    overflow: hidden;
+  }
+  #wrap {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-evenly;
+    text-align: center;
+  }
+  .line {
+    display: inline-block;
+    white-space: nowrap;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  #time { font-weight: 800; letter-spacing: -0.02em; }
+  #ampm { font-size: 0.34em; margin-left: 0.1em; font-weight: 700; letter-spacing: 0; }
+  #day { font-weight: 700; }
+  #date { font-weight: 500; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="line" id="time"><span id="hm">0:00</span><span id="ampm">AM</span></div>
+  <div class="line" id="day">Monday</div>
+  <div class="line" id="date">January 1, 2026</div>
+</div>
+<script>
+(function () {
+  var hm = document.getElementById('hm');
+  var ampm = document.getElementById('ampm');
+  var day = document.getElementById('day');
+  var dateEl = document.getElementById('date');
+  var timeEl = document.getElementById('time');
+  var wrap = document.getElementById('wrap');
+  var lastText = '';
+
+  function fit() {
+    var W = wrap.clientWidth * 0.95;
+    var H = wrap.clientHeight;
+    var items = [[timeEl, 0.46], [day, 0.2], [dateEl, 0.16]];
+    items.forEach(function (it) {
+      var el = it[0];
+      el.style.fontSize = '100px';
+      var w = el.getBoundingClientRect().width || 1;
+      var bySize = 100 * W / w;
+      var byHeight = H * it[1];
+      el.style.fontSize = Math.min(bySize, byHeight) + 'px';
+    });
+  }
+
+  function tick() {
+    var now = new Date();
+    var h = now.getHours();
+    var m = now.getMinutes();
+    var suffix = h >= 12 ? 'PM' : 'AM';
+    h = h % 12;
+    if (h === 0) h = 12;
+    hm.textContent = h + ':' + (m < 10 ? '0' : '') + m;
+    ampm.textContent = suffix;
+    day.textContent = now.toLocaleDateString(undefined, { weekday: 'long' });
+    dateEl.textContent = now.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+    var key = hm.textContent + suffix + day.textContent + dateEl.textContent;
+    if (key !== lastText) { lastText = key; fit(); }
+  }
+
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
