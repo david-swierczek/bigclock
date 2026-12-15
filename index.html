@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root { --bg:#000; --fg:#fff; color-scheme: dark; }
+  html, body { height:100%; margin:0; }
+  body {
+    background:var(--bg); color:var(--fg);
+    font-family:"Helvetica Neue", Helvetica, Arial, "Segoe UI", Roboto, sans-serif;
+    font-weight:700; overflow:hidden; -webkit-user-select:none; user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #wrap {
+    box-sizing:border-box; height:100%;
+    padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+    display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; text-align:center;
+  }
+  .line { display:inline-block; white-space:nowrap; line-height:1; font-variant-numeric:tabular-nums; }
+  #time { font-weight:800; letter-spacing:-0.02em; }
+  #ampm { font-size:0.34em; margin-left:0.1em; font-weight:700; letter-spacing:0; }
+  #date { font-weight:500; }
+  #note {
+    position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 8px);
+    text-align:center; font:500 14px/1.2 Helvetica, Arial, sans-serif; color:#777; display:none;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="line" id="time"><span id="hm">0:00</span><span id="ampm">AM</span></div>
+  <div class="line" id="day">Monday</div>
+  <div class="line" id="date">January 1, 2026</div>
+</div>
+<div id="note"></div>
+<script>
+(function () {
+  var hm = document.getElementById('hm'), ampm = document.getElementById('ampm');
+  var day = document.getElementById('day'), dateEl = document.getElementById('date');
+  var timeEl = document.getElementById('time'), wrap = document.getElementById('wrap');
+  var note = document.getElementById('note');
+  var lastKey = '';
+
+  function fit() {
+    var cs = getComputedStyle(wrap);
+    var W = (wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.95;
+    var H = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    [[timeEl, 0.46], [day, 0.2], [dateEl, 0.16]].forEach(function (it) {
+      var el = it[0];
+      el.style.fontSize = '100px';
+      var w = el.getBoundingClientRect().width || 1;
+      el.style.fontSize = Math.min(100 * W / w, H * it[1]) + 'px';
+    });
+  }
+
+  function tick() {
+    var now = new Date(), h = now.getHours(), m = now.getMinutes();
+    var suffix = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    hm.textContent = h + ':' + (m < 10 ? '0' : '') + m;
+    ampm.textContent = suffix;
+    day.textContent = now.toLocaleDateString(undefined, { weekday: 'long' });
+    dateEl.textContent = now.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+    var key = hm.textContent + suffix + day.textContent + dateEl.textContent;
+    if (key !== lastKey) { lastKey = key; fit(); }
+  }
+
+  /* Keep the screen awake */
+  var lock = null;
+  function showNote(msg) { note.textContent = msg; note.style.display = msg ? 'block' : 'none'; }
+
+  async function requestLock() {
+    if (!('wakeLock' in navigator)) {
+      showNote('This browser cannot keep the screen awake.');
+      return;
+    }
+    if (document.visibilityState !== 'visible' || lock) return;
+    try {
+      lock = await navigator.wakeLock.request('screen');
+      showNote('');
+      lock.addEventListener('release', function () { lock = null; });
+    } catch (err) {
+      lock = null;
+      showNote('Tap the screen to keep it awake.');
+    }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') requestLock();
+  });
+  window.addEventListener('pageshow', requestLock);
+  window.addEventListener('focus', requestLock);
+
+  /* Tap: retry the wake lock and go full screen when not installed */
+  document.addEventListener('click', function () {
+    requestLock();
+    var standalone = window.matchMedia('(display-mode: fullscreen)').matches ||
+                     window.matchMedia('(display-mode: standalone)').matches;
+    if (!standalone && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(function () {});
+    }
+  });
+
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  tick();
+  setInterval(tick, 1000);
+  requestLock();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
