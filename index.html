@@ -66,7 +66,9 @@
     h = h % 12 || 12;
     hm.textContent = h + ':' + (m < 10 ? '0' : '') + m;
     ampm.textContent = suffix;
-    day.textContent = now.toLocaleDateString(undefined, { weekday: 'long' });
+    var hr = now.getHours();
+    var period = hr < 6 ? 'night' : hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening';
+    day.textContent = now.toLocaleDateString(undefined, { weekday: 'long' }) + ' ' + period;
     dateEl.textContent = now.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
     var key = hm.textContent + suffix + day.textContent + dateEl.textContent;
     if (key !== lastKey) { lastKey = key; fit(); }
